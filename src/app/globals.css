@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, Cambria, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-canvas: #faf9f5;
+  --bg-card: #ffffff;
+  --ink-primary: #18181b;
+  --ink-muted: #52525b;
+  --border-subtle: #e4e4e7;
+  --accent-study: #3730a3;
+  --accent-test: #b45309;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Smooth IELTS Reading passage typography */
+.ielts-passage {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.9;
+  color: #1c1917;
+}
+
+.word-token {
+  border-radius: 3px;
+  padding: 0 1px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.word-token-study:hover {
+  background-color: rgba(55, 48, 163, 0.12);
+  color: #312e81;
+}
+
+.word-token-test:hover {
+  background-color: rgba(217, 119, 6, 0.14);
+}
+
+.word-token-saved {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-bottom: 2px solid #059669;
+}
+
+.word-token-pinned {
+  background-color: rgba(245, 158, 11, 0.22);
+  border-bottom: 2px solid #d97706;
+}
+
+.word-token-prehighlight {
+  border-bottom: 1.5px dashed rgba(55, 48, 163, 0.45);
+}

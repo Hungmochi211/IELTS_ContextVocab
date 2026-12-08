@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SkillType {
+  READING
+  LISTENING
+}
+
+enum LessonStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum MasteryLevel {
+  NEW
+  LEARNING
+  MASTERED
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  name            String?
+  password        String?
+  image           String?
+  bio             String?
+  targetBand      Float?
+  dailyReviewGoal Int      @default(20)
+  preferredLocale String   @default("vi")
+  ttsAccent       String   @default("en-GB")
+  createdAt       DateTime @default(now())
+
+  lessons         Lesson[]
+  decks           Deck[]
+  vocabs          VocabEntry[]
+  quizzes         QuizSession[]
+}
+
+model Lesson {
+  id            String       @id @default(cuid())
+  userId        String
+  title         String
+  skill         SkillType
+  topic         String?
+  status        LessonStatus @default(READY)
+  rawContent    String?      @db.Text // Full reading passage or raw transcript
+  audioUrl      String?      // S3/R2 or local /api/files URL for Listening
+  imageUrls     String[]     // S3/R2 or local /api/files URLs for Reading OCR uploads
+  durationSec   Float?
+  errorMessage  String?      @db.Text
+  preHighlights Json?        // Optional AI pre-extracted IELTS collocations/terms
+  completedAt   DateTime?
+  createdAt     DateTime     @default(now())
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  segments      TranscriptSegment[]
+  vocabs        VocabEntry[]
+
+  @@index([userId, createdAt])
+}
+
+model TranscriptSegment {
+  id        String  @id @default(cuid())
+  lessonId  String
+  orderIdx  Int
+  speaker   String  // e.g., "Speaker A", "Interviewer"
+  startTime Float   // seconds
+  endTime   Float   // seconds
+  text      String  @db.Text
+
+  lesson    Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, orderIdx])
+}
+
+model Deck {
+  id          String       @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  createdAt   DateTime     @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabs      VocabEntry[]
+
+  @@index([userId, createdAt])
+}
+
+model VocabEntry {
+  id              String       @id @default(cuid())
+  userId          String
+  lessonId        String?
+  deckId          String?
+  term            String
+  normalizedTerm  String       // lowercase trimmed for dedup/search
+  ipa             String?
+  pos             String?      // n, v, adj, phrasal verb, collocation
+  meaningVi       String?      @db.Text
+  contextSentence String       @db.Text
+  synonyms        String[]
+  topic           String?
+  exampleSentence String?      @db.Text
+  isEnriched      Boolean      @default(false) // false when pinned in Test Mode before completion
+
+  // SM-2 Spaced Repetition fields
+  mastery         MasteryLevel @default(NEW)
+  easeFactor      Float        @default(2.5)
+  intervalDays    Int          @default(0)
+  repetitions     Int          @default(0)
+  nextReviewAt    DateTime     @default(now())
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson          Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  deck            Deck?        @relation(fields: [deckId], references: [id], onDelete: SetNull)
+
+  @@index([userId, nextReviewAt])
+  @@index([userId, normalizedTerm])
+  @@index([lessonId])
+  @@index([deckId])
+}
+
+model DictionaryCache {
+  word      String   @id // lowercase single word
+  ipa       String?
+  pos       String?
+  meaningVi String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model ContextLookupCache {
+  cacheKey        String   @id // sha256(normalizedTerm + "::" + normalizedContext)
+  normalizedTerm  String
+  ipa             String?
+  pos             String?
+  meaningVi       String   @db.Text
+  synonyms        String[]
+  topic           String?
+  exampleSentence String?  @db.Text
+  updatedAt       DateTime @updatedAt
+
+  @@index([normalizedTerm])
+}
+
+model QuizSession {
+  id          String    @id @default(cuid())
+  userId      String
+  lessonId    String?
+  deckId      String?
+  questions   Json      // Structured array of MCQ, CLOZE, PARAPHRASE
+  answers     Json?     // Graded submission payload
+  score       Int?
+  total       Int
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
